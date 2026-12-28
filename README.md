@@ -71,9 +71,11 @@ with:
 [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-The database values in the example are local-only placeholders. Mailtrap
-credentials are optional unless you are testing email delivery. Do not
-use these local values in a deployed environment.
+The database values in the example are for local use. Registration requires
+email verification by default. Configure an SMTP provider before registering,
+or explicitly set `APP_AUTH_EMAIL_VERIFICATION_REQUIRED=false` in `.env` for
+a controlled local demo. A Mailtrap sandbox captures messages in its inbox
+instead of delivering them to registrants.
 
 Then run this command from the repository root:
 
@@ -120,36 +122,28 @@ The Vite development configuration proxies `/api` requests to
 
 ## Environment Variables
 
-Configure secrets and environment-specific settings outside source
-control. The backend may require:
+| Variable | When to set it |
+| --- | --- |
+| `DB_URL` | Required for a standalone backend. Compose supplies the JDBC URL using the `db` service. |
+| `DB_USERNAME`, `DB_PASSWORD` | Required database credentials. |
+| `JWT_SECRET` | Required Base64-encoded signing key containing at least 32 random bytes. |
+| `SPRING_PROFILES_ACTIVE` | Set to `prod` for production or `dev` for development. Compose uses `prod`. |
+| `APP_VERIFICATION_BASE_URL` | Required with `prod`. Set to the public HTTPS origin that routes `/api/v1/auth/verify-email` to the backend. The standalone default is `http://localhost:8080`; the Compose template uses `http://localhost`. |
+| `APP_AUTH_EMAIL_VERIFICATION_REQUIRED` | Optional. Defaults to `true`. Set to `false` only for a controlled demo. |
+| `MAIL_HOST`, `MAIL_PORT` | Set to your SMTP provider for production verification. Defaults target the Mailtrap sandbox on port 2525. |
+| `MAILTRAP_USERNAME`, `MAILTRAP_PASSWORD` | SMTP credentials for the configured provider. They can be left blank for a demo that bypasses verification. |
+| `DEV_SHOW_SQL` | Optional. Set to `true` with the `dev` profile to print SQL. SQL printing defaults to off. |
 
-  -----------------------------------------------------------------------
-  Variable                            Purpose
-  ----------------------------------- -----------------------------------
-  `DB_URL`                            PostgreSQL JDBC connection URL
+With verification enabled, registration creates an unverified account and sends a
+link that expires after 30 minutes. Open the link before signing in. If email
+sending fails during registration, the account and token are rolled back.
+Production deployments must configure a reachable verification URL and SMTP
+that delivers to registrants. Set the provider credentials in the backend
+environment before deployment.
 
-  `DB_USERNAME`                       Database username
-
-  `DB_PASSWORD`                       Database password
-
-  `JWT_SECRET`                        Secret used for JWT signing
-
-  `SPRING_PROFILES_ACTIVE`            Active Spring profile; use `prod`
-                                      for production
-
-  `APP_VERIFICATION_BASE_URL`         Base URL used by
-                                      account-verification flows
-
-  `MAIL_HOST`                         Mail server host
-
-  `MAIL_PORT`                         Mail server port
-
-  `MAILTRAP_USERNAME`                 Mail provider username, if
-                                      configured
-
-  `MAILTRAP_PASSWORD`                 Mail provider password, if
-                                      configured
-  -----------------------------------------------------------------------
+The `test` profile uses disposable Testcontainers PostgreSQL. Authentication
+integration tests mock the mail sender and exercise both verification modes
+without SMTP credentials.
 
 Never commit `.env` files, database credentials, JWT secrets, mail
 credentials, access tokens, or credential-bearing connection strings.
@@ -207,10 +201,11 @@ npm run build
 
 ## Demo Notes
 
-The deployed demo currently auto-verifies new registrations and bypasses
-verification email sending to reduce friction during demonstrations.
-This is demo-specific behavior and should be replaced with genuine email
-verification before operating the application as a production service.
+For a controlled public portfolio demo, explicitly set
+`APP_AUTH_EMAIL_VERIFICATION_REQUIRED=false` in the backend deployment
+environment. New demo accounts can sign in immediately without a verification
+token or email. **Never enable this bypass for real financial accounts.**
+Changing the setting does not change verification flags on existing accounts.
 
 The hosted demo may sometimes experience slower API responses. The cause
 has not been confirmed. Avoid repeatedly resubmitting a financial action

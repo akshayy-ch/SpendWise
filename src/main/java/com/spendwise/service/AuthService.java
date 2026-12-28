@@ -44,6 +44,9 @@ public class AuthService {
     @Value("${app.verification.base-url}")
     private String verificationBaseUrl;
 
+    @Value("${app.auth.email-verification-required:true}")
+    private boolean emailVerificationRequired;
+
     @Transactional
     public RegisterResponse register(RegisterRequest request) {
         log.info("Registering user with username={}", request.getUsername());
@@ -65,33 +68,14 @@ public class AuthService {
                 .email(request.getEmail())
                 .phoneNumber(request.getPhoneNumber())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .emailVerified(true) // Portfolio demo: automatically verify new users
+                .emailVerified(!emailVerificationRequired)
                 .build();
 
         User savedUser = userRepository.save(createdUser);
 
-        /*
-         * EMAIL VERIFICATION — TEMPORARILY DISABLED FOR PORTFOLIO DEMO
-         *
-         * Restore this flow when a production email service is configured.
-         *
-         * String verificationToken =
-         *         emailVerificationTokenService.createVerificationToken(savedUser);
-         *
-         * String verificationLink =
-         *         verificationBaseUrl + "/api/v1/auth/verify-email?token=" + verificationToken;
-         *
-         * emailService.sendEmail(
-         *         savedUser.getEmail(),
-         *         "Verify your SpendWise email",
-         *         "Hi " + savedUser.getName() + ",\n\n"
-         *                 + "Please verify your email by clicking the link below:\n\n"
-         *                 + verificationLink + "\n\n"
-         *                 + "This link will expire in 30 minutes.\n\n"
-         *                 + "Thanks,\n"
-         *                 + "SpendWise"
-         * );
-         */
+        if (emailVerificationRequired) {
+            sendVerificationEmail(savedUser);
+        }
 
         Wallet wallet = Wallet.builder()
                 .user(savedUser)
@@ -140,6 +124,10 @@ public class AuthService {
 
         if (user.isEmailVerified()) return;
 
+        sendVerificationEmail(user);
+    }
+
+    private void sendVerificationEmail(User user) {
         String verificationToken = emailVerificationTokenService.createVerificationToken(user);
 
         String verificationLink = verificationBaseUrl + "/api/v1/auth/verify-email?token=" + verificationToken;
