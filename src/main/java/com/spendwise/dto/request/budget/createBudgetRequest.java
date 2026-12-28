@@ -24,7 +24,7 @@ public class createBudgetRequest {
     private BigDecimal overallBudget;
 
     @Valid
-    private List<CategoryBudgetItem> categoryBudgets;
+    private List<@NotNull CategoryBudgetItem> categoryBudgets;
 
     @NotNull
     private LocalDate startDate;
@@ -37,6 +37,7 @@ public class createBudgetRequest {
         @NotBlank
         private String categoryName;
 
+        @NotNull
         @Positive
         @Digits(integer = 10, fraction = 2)
         private BigDecimal limit;

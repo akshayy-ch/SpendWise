@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Search, TrendingUp } from "lucide-react";
 import { incomeApi } from "../../api/incomeApi";
@@ -21,18 +21,26 @@ export default function IncomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function load(nextPage = page) {
+  const load = useCallback(async (nextPage: number) => {
     setLoading(true); setError("");
     try {
       const response = await incomeApi.getIncome({ source: query || undefined, fromDate: fromDate ? new Date(fromDate).toISOString() : undefined, toDate: toDate ? new Date(toDate).toISOString() : undefined }, nextPage);
       setItems(response.content); setPage(response.page); setTotalPages(response.totalPages); setTotalElements(response.totalElements);
     } catch (err: any) { setError(err.response?.data?.message ?? "We couldn't load your income."); }
     finally { setLoading(false); }
+  }, [query, fromDate, toDate]);
+
+  useEffect(() => { load(0); }, [load]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const nextQuery = source.trim();
+    if (nextQuery === query) {
+      void load(0);
+    } else {
+      setQuery(nextQuery);
+    }
   }
-
-  useEffect(() => { load(0); }, [query, fromDate, toDate]);
-
-  function submit(e: FormEvent) { e.preventDefault(); setPage(0); setQuery(source.trim()); }
 
   return <div className="finance-page">
     <section className="page-intro"><div><h2>Income</h2><p>{totalElements} recorded income entr{totalElements === 1 ? "y" : "ies"}</p></div><button className="button button-primary" onClick={() => setShowCreate(v => !v)}><Plus size={17}/> Add income</button></section>

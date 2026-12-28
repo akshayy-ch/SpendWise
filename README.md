@@ -242,7 +242,7 @@ reachable publicly depends on deployment routing.
 
 [![CI](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml/badge.svg)](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml)
 
-CI runs backend verification and frontend lint, type checking, and build in
+CI runs backend verification and frontend lint, type checking, component tests, and build in
 parallel on pushes and pull requests for `main` and `refactor/spendwise-v2`.
 It can also be started manually from the Actions tab.
 
@@ -286,8 +286,39 @@ cd frontend
 npm ci
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
+
+Frontend tests use Vitest and React Testing Library with a simulated DOM
+and mocked API responses. They exercise page interactions without starting
+the backend. Backend HTTP integration tests use MockMvc, synthetic test
+accounts, and the same disposable PostgreSQL Testcontainers configuration
+as the service and concurrency tests.
+
+### Timestamp ownership and analytics
+
+Flyway V3 attaches the existing PostgreSQL timestamp trigger to the ten
+tables that had an `updated_at` column without a trigger. PostgreSQL sets
+initial timestamps through defaults and maintains `updated_at` on updates.
+The trigger uses transaction start time, so multiple updates in one
+transaction can share a timestamp. V3 preserves existing values and does
+not backfill historical timestamps. JPA does not write these columns.
+
+Expense title and income source search use case-insensitive SQL substring
+patterns. The `%` and `_` characters retain their SQL wildcard meaning.
+Date filters on both lists include the endpoints. Monthly spending and
+budget figures account for settlements, while recent activity is a
+separate seven-day event feed. Category budget spending subtracts the
+settled portion of in-period expenses, and can differ from the overall
+budget total when settlements fall in a different period. No new
+income-total, net-position, or wallet analytics endpoint was added.
+
+The frontend dependency audit still reports six advisories across the
+installed dependency tree. Dependency remediation remains part of the
+deferred security work. Use the documented Node.js minimum for frontend
+checks, since older Node 22 patch releases can produce engine warnings
+from lint dependencies.
 
 ## Demo Notes
 

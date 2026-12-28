@@ -59,7 +59,11 @@ public class BudgetServices {
 
         Set<String> categoryNames = new HashSet<>();
 
-        for (createBudgetRequest.CategoryBudgetItem item : request.getCategoryBudgets()) {
+        List<createBudgetRequest.CategoryBudgetItem> requestedCategories = request.getCategoryBudgets();
+        if (requestedCategories == null) {
+            requestedCategories = List.of();
+        }
+        for (createBudgetRequest.CategoryBudgetItem item : requestedCategories) {
             String categoryName = item.getCategoryName().trim().toLowerCase();            BigDecimal limit = item.getLimit();
 
             if (!categoryNames.add(categoryName)) {

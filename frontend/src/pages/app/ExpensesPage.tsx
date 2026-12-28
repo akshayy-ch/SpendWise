@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Filter, Plus, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { expenseApi } from "../../api/expenseApi";
@@ -27,7 +27,7 @@ export default function ExpensesPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [shareExpense, setShareExpense] = useState<Expense | null>(null);
 
-  async function loadExpenses(nextPage = page) {
+  const loadExpenses = useCallback(async (nextPage: number) => {
     setLoading(true); setError("");
     const filters: ExpenseFilters = { search: query || undefined, status: status || undefined, categoryName: categoryName || undefined, walletName: walletName || undefined };
     try {
@@ -35,11 +35,19 @@ export default function ExpensesPage() {
       setItems(response.content); setPage(response.page); setTotalPages(response.totalPages); setTotalElements(response.totalElements);
     } catch (err: any) { setError(err.response?.data?.message ?? "We couldn't load your expenses."); }
     finally { setLoading(false); }
+  }, [query, status, categoryName, walletName]);
+
+  useEffect(() => { loadExpenses(0); }, [loadExpenses]);
+
+  function submitSearch(event: FormEvent) {
+    event.preventDefault();
+    const nextQuery = search.trim();
+    if (nextQuery === query) {
+      void loadExpenses(0);
+    } else {
+      setQuery(nextQuery);
+    }
   }
-
-  useEffect(() => { loadExpenses(0); }, [query, status, categoryName, walletName]);
-
-  function submitSearch(event: FormEvent) { event.preventDefault(); setPage(0); setQuery(search.trim()); }
 
   return <div className="finance-page">
     <section className="page-intro"><div><h2>Expenses</h2><p>{totalElements} recorded expense{totalElements === 1 ? "" : "s"}</p></div><button className="button button-primary" onClick={() => setShowCreate(v => !v)}><Plus size={17}/> Add expense</button></section>

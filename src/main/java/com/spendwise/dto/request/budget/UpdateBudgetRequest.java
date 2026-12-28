@@ -3,6 +3,7 @@ package com.spendwise.dto.request.budget;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.*;
 
@@ -21,7 +22,7 @@ public class UpdateBudgetRequest {
     private BigDecimal overallBudget;
 
     @Valid
-    private List<CategoryBudgetItem> categoryBudgets;
+    private List<@NotNull CategoryBudgetItem> categoryBudgets;
 
     private LocalDate startDate;
 
@@ -32,6 +33,7 @@ public class UpdateBudgetRequest {
         @NotBlank
         private String categoryName;
 
+        @NotNull
         @Positive
         @Digits(integer = 10, fraction = 2)
         private BigDecimal limit;

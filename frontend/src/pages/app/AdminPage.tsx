@@ -1,11 +1,12 @@
 import { useEffect,useState } from "react";
+import { categoryApi } from "../../api/categoryApi";
 import { Shield, UserCog, Tags, Plus } from "lucide-react";
 import { adminApi } from "../../api/adminApi";
 import type { AdminUser, Role } from "../../types/admin";
 import type { Category } from "../../types/category";
 export default function AdminPage(){
  const [users,setUsers]=useState<AdminUser[]>([]),[categories,setCategories]=useState<Category[]>([]),[name,setName]=useState(""),[icon,setIcon]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState("");
- async function load(){setLoading(true);setError("");try{const [u,c]=await Promise.all([adminApi.getUsers(),(await import("../../api/categoryApi")).categoryApi.getCategories("SYSTEM")]);setUsers(u);setCategories(c);}catch(err:any){setError(err.response?.data?.message??"Couldn't load admin data.");}finally{setLoading(false);}}
+ async function load(){setLoading(true);setError("");try{const [u,c]=await Promise.all([adminApi.getUsers(),categoryApi.getCategories("SYSTEM")]);setUsers(u);setCategories(c);}catch(err:any){setError(err.response?.data?.message??"Couldn't load admin data.");}finally{setLoading(false);}}
  useEffect(()=>{load()},[]);
  async function role(id:string,role:Role){try{const updated=await adminApi.updateRole(id,role);setUsers(users.map(u=>u.id===id?updated:u));}catch(err:any){setError(err.response?.data?.message??"Couldn't update the user role.");}}
  async function create(e:React.FormEvent){e.preventDefault();if(!name.trim())return;try{const c=await adminApi.createCategory(name.trim(),icon.trim());setCategories([...categories,c]);setName("");setIcon("");}catch(err:any){setError(err.response?.data?.message??"Couldn't create the system category.");}}

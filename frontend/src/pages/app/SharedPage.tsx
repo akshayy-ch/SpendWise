@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, CircleDollarSign, HandCoins, Users } from "lucide-react";
 import { sharedFinanceApi } from "../../api/sharedFinanceApi";
 import { walletApi } from "../../api/walletApi";
@@ -23,7 +23,7 @@ export default function SharedPage(){
  const [error,setError]=useState("");
  const [settlingShare,setSettlingShare]=useState<ExpenseShare|null>(null);
 
- async function loadShares(settlementError = ""){
+ const loadShares = useCallback(async (settlementError = "") => {
   setLoading(true);setError("");
   try{
    const latest = await sharedFinanceApi.getMyShares();
@@ -33,16 +33,16 @@ export default function SharedPage(){
   }
   catch(err:any){setError(settlementError || (err.response?.data?.message??"Couldn't load your expense shares."));}
   finally{setLoading(false);}
- }
- async function loadSettlements(next=page){
+ }, []);
+ const loadSettlements = useCallback(async (next: number) => {
   setLoading(true);setError("");
   try{
    const r=await sharedFinanceApi.getMySettlements(next);
    setSettlements(r.content);setPage(r.page);setTotalPages(r.totalPages);
   }catch(err:any){setError(err.response?.data?.message??"Couldn't load settlements.");}
   finally{setLoading(false);}
- }
- useEffect(()=>{tab==="shares"?loadShares():loadSettlements(0);},[tab]);
+ }, []);
+ useEffect(()=>{tab==="shares"?loadShares():loadSettlements(0);},[tab, loadShares, loadSettlements]);
 
  function onVoidedShare(shareId: string, message: string) {
   setSettlingShare(null);

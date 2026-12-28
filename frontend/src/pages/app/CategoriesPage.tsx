@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { FolderKanban, Plus, Tag } from "lucide-react";
 import { categoryApi } from "../../api/categoryApi";
@@ -12,11 +12,11 @@ export default function CategoriesPage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     setError("");
     try { setCategories(await categoryApi.getCategories(filter)); } catch (err: any) { setError(err.response?.data?.message ?? "Couldn't load categories."); }
-  }
-  useEffect(() => { load(); }, [filter]);
+  }, [filter]);
+  useEffect(() => { load(); }, [load]);
 
   async function create(e: FormEvent) {
     e.preventDefault(); setError(""); setCreating(true);
