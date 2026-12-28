@@ -1,31 +1,19 @@
-# Stage 1: Build the application
-FROM maven:3.9-eclipse-temurin-17 AS build
-
+# syntax=docker/dockerfile:1
+FROM eclipse-temurin:21-jdk-noble AS build
 WORKDIR /app
 
-# Copy Maven wrapper and project configuration
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+COPY --chmod=755 mvnw ./
+COPY pom.xml ./
+RUN --mount=type=cache,target=/root/.m2,sharing=locked ./mvnw -B -v
 
-# Make the Maven wrapper executable
-RUN chmod +x mvnw
+COPY src/main/ src/main/
+# Tests run separately in Maven/CI with Docker available for Testcontainers.
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    ./mvnw -B -Dmaven.test.skip=true package
 
-# Copy application source
-COPY src/ src/
-
-# Run tests and package the executable JAR
-# Package the executable JAR without running tests
-RUN ./mvnw -B clean package -DskipTests
-
-
-# Stage 2: Run the application
-FROM eclipse-temurin:17-jre
-
+FROM eclipse-temurin:21-jre-alpine-3.22
 WORKDIR /app
-
-# Copy only the executable JAR from the build stage
-COPY --from=build /app/target/spendwise-0.0.1-SNAPSHOT.jar app.jar
-
+COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
-
 ENTRYPOINT ["java", "-jar", "app.jar"]

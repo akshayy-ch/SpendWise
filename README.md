@@ -83,9 +83,81 @@ Then run this command from the repository root:
 docker compose up --build
 ```
 
-The local Compose configuration serves the frontend through Nginx and
-routes `/api/` requests to the backend. Refer to `docker-compose.yml`
-and the Dockerfiles for configured services and ports.
+Use Docker Engine with BuildKit and Docker Compose v2. Compose serves the
+SPA at `http://localhost` by default, with only the frontend published
+on the loopback interface. Set `FRONTEND_PORT` in `.env` if port 80 is
+in use, and update `APP_VERIFICATION_BASE_URL` to the matching origin.
+Nginx proxies `/api/` to `backend:8080`, and the backend connects to
+`db:5432` on the project network. PostgreSQL and Actuator have no host
+port mappings.
+
+``` bash
+docker compose config --quiet
+docker compose build
+docker compose up -d --wait
+docker compose ps
+```
+
+To build images separately from Compose, run these commands from the
+repository root:
+
+``` bash
+docker build -t spendwise-backend:1.0 .
+docker build -t spendwise-frontend:1.0 frontend
+```
+
+PostgreSQL must accept TCP connections before the backend starts. The
+backend must pass `/actuator/health` after Flyway and Hibernate startup
+before Nginx starts. Nginx checks that it can serve the SPA over HTTP.
+Compose's health checks gate initial startup. The `unless-stopped`
+policy restarts exited containers unless explicitly stopped. An
+unhealthy status alone does not trigger a restart.
+
+Use `docker compose restart backend frontend` to restart application
+containers. Use `docker compose up -d --build --wait` after changing
+Dockerfiles or environment settings so Compose can recreate services.
+Use `docker compose down` for shutdown. It preserves the project's
+`postgres_data` named volume mounted at `/var/lib/postgresql`, the
+PostgreSQL 18 parent data directory. Keep the same Compose project name
+to reuse that volume. Use `docker compose -p <disposable-project> down
+--volumes` only for a verified disposable project. That command deletes
+the project's database data.
+
+If startup stalls, inspect `docker compose ps` and `docker compose
+logs db backend frontend`. Check the local environment, JWT key format,
+available host port, and free Docker disk space. Avoid printing the
+resolved Compose configuration when it contains credentials. For local
+smoke tests without SMTP, explicitly opt into demo mode in a disposable
+environment, as described below.
+
+The local backend uses Temurin 21 with separate JDK and Alpine JRE
+images. The Maven Wrapper selects Maven and BuildKit retains its
+download cache between builds. The frontend uses Node.js 22 on Alpine
+3.23 and serves the compiled bundle with Nginx 1.30 on Alpine. PostgreSQL
+is pinned to 18.6 on Debian Trixie. These are version tags, not immutable
+digests. Java, Node, and Nginx tags permit patch updates within the chosen
+version lines. Record the resolved digests when exact rebuilds are
+required. Run Maven verification separately from image packaging so
+Testcontainers can use Docker without giving the image builder a Docker
+socket. CI runs these tests before any release decision.
+
+### Hosted deployment
+
+Vercel uses separate frontend and backend services. `Dockerfile.vercel`
+keeps its Java 17 build and runtime, which match the Maven release target,
+and reads the platform's `PORT` (default 80). Vercel rewrites `/api/`
+requests to its backend service before the frontend catch-all. The
+Compose hostname `backend` is internal to the local Docker network.
+Hosted operation assumes the platform routes API requests directly to the
+backend. It does not use the local PostgreSQL volume or Compose health
+dependencies.
+
+Configure the hosted backend's JDBC URL, database credentials, JWT signing
+key, `SPRING_PROFILES_ACTIVE=prod`, and public verification base URL.
+Configure SMTP for real accounts. The bypass requires explicit opt-in and
+is reserved for controlled demos. Hosted routing, startup limits, and
+provider behavior require platform validation. Production deployment is
+outside this milestone.
 
 ### Option 2: Run the backend and frontend separately
 
@@ -125,6 +197,7 @@ The Vite development configuration proxies `/api` requests to
 | Variable | When to set it |
 | --- | --- |
 | `DB_URL` | Required for a standalone backend. Compose supplies the JDBC URL using the `db` service. |
+| `FRONTEND_PORT` | Optional local Compose loopback port. Defaults to `80`. |
 | `DB_USERNAME`, `DB_PASSWORD` | Required database credentials. |
 | `JWT_SECRET` | Required Base64-encoded signing key containing at least 32 random bytes. |
 | `SPRING_PROFILES_ACTIVE` | Set to `prod` for production or `dev` for development. Compose uses `prod`. |
@@ -174,7 +247,7 @@ parallel on pushes and pull requests for `main` and `refactor/spendwise-v2`.
 It can also be started manually from the Actions tab.
 
 Use JDK 21 to match CI (the backend still targets Java 17), Docker Engine, and
-Node.js 22 LTS with npm to run the same checks locally.
+Node.js 22 LTS (22.18 or newer) with npm to run the same checks locally.
 Spring integration tests use disposable PostgreSQL 18 Testcontainers; they
 do not use external database credentials or a locally installed PostgreSQL
 server. The first run may take longer while Docker downloads PostgreSQL and

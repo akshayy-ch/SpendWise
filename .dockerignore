@@ -1,8 +1,9 @@
-.git
-.gitignore
-.env
-.idea
-.vscode
-target
-frontend/node_modules
-frontend/dist
+# Both backend Dockerfiles use the Maven Wrapper and src/.
+**
+!.mvn/
+!.mvn/**
+!mvnw
+!pom.xml
+!src/
+!src/**
+**/.env*
