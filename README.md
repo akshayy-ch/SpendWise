@@ -56,8 +56,26 @@ backend, and PostgreSQL services together.
 
 ### Option 1: Docker Compose
 
-Configure the environment variables required by the Compose setup, then
-run this command from the repository root:
+Copy the example environment file in the repository root:
+
+``` bash
+cp .env.example .env
+```
+
+In PowerShell, use `Copy-Item .env.example .env`. Replace
+`JWT_SECRET` with a Base64-encoded random key containing at least 32
+bytes. Generate one with `openssl rand -base64 32`, or in PowerShell
+with:
+
+``` powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+```
+
+The database values in the example are local-only placeholders. Mailtrap
+credentials are optional unless you are testing email delivery. Do not
+use these local values in a deployed environment.
+
+Then run this command from the repository root:
 
 ``` bash
 docker compose up --build

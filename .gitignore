@@ -3,6 +3,7 @@ target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+/apache-maven-*/
 
 ### STS ###
 .apt_generated
@@ -51,3 +52,9 @@ docker-compose.override.yml
 
 # Logs
 *.log
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+.DS_Store
