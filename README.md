@@ -167,7 +167,14 @@ reachable publicly depends on deployment routing.
 
 ## Testing and Build
 
-Backend tests require Java 17 or newer and Docker Engine running locally.
+[![CI](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml/badge.svg)](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml)
+
+CI runs backend verification and frontend lint, type checking, and build in
+parallel on pushes and pull requests for `main` and `refactor/spendwise-v2`.
+It can also be started manually from the Actions tab.
+
+Use JDK 21 to match CI (the backend still targets Java 17), Docker Engine, and
+Node.js 22 LTS with npm to run the same checks locally.
 Spring integration tests use disposable PostgreSQL 18 Testcontainers; they
 do not use external database credentials or a locally installed PostgreSQL
 server. The first run may take longer while Docker downloads PostgreSQL and
@@ -182,20 +189,30 @@ and available disk space, then retry after the image download completes.
 **Windows PowerShell**
 
 ``` powershell
-.\mvnw.cmd test
+.\mvnw.cmd -B clean verify
 ```
 
 **macOS/Linux**
 
 ``` bash
-./mvnw test
+chmod +x mvnw
+./mvnw -B clean verify
 ```
 
-Build the frontend:
+JaCoCo writes HTML to `target/site/jacoco/index.html` and XML to
+`target/site/jacoco/jacoco.xml`. Surefire writes test results to
+`target/surefire-reports/`. In GitHub, open **Actions → CI → the run → Artifacts**,
+download `backend-reports`, and extract it before opening the HTML report.
+Surefire output is uploaded when available after failures. Coverage is generated
+in Maven's verify phase, so a test failure can prevent coverage generation.
+
+Verify the frontend:
 
 ``` bash
 cd frontend
 npm ci
+npm run lint
+npm run typecheck
 npm run build
 ```
 
