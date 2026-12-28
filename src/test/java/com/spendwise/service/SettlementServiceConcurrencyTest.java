@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@SpringBootTest
+@DatabaseBackedSpringTest
 class SettlementServiceConcurrencyTest {
 
     @Autowired

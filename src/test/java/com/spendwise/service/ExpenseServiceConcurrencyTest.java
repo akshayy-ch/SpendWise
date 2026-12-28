@@ -27,7 +27,7 @@ import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@SpringBootTest
+@DatabaseBackedSpringTest
 class ExpenseServiceConcurrencyTest {
 
     @Autowired

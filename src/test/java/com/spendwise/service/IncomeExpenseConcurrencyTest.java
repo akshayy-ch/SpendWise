@@ -32,7 +32,7 @@ import java.util.concurrent.Future;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest
+@DatabaseBackedSpringTest
 class IncomeExpenseConcurrencyTest {
 
     @Autowired

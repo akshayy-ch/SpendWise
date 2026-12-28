@@ -173,7 +173,17 @@ reachable publicly depends on deployment routing.
 
 ## Testing and Build
 
-Run backend tests from the repository root.
+Backend tests require Java 17 or newer and Docker Engine running locally.
+Spring integration tests use disposable PostgreSQL 18 Testcontainers; they
+do not use external database credentials or a locally installed PostgreSQL
+server. The first run may take longer while Docker downloads PostgreSQL and
+the Testcontainers cleanup image. Flyway initializes the container database
+and Hibernate validates the migrated schema.
+
+If tests cannot connect to Docker, check `docker version` and
+`docker ps` from the same terminal, then start Docker Desktop and wait for
+the Engine to become ready. If image startup fails, check Docker Hub access
+and available disk space, then retry after the image download completes.
 
 **Windows PowerShell**
 

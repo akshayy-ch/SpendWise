@@ -1,9 +1,9 @@
 package com.spendwise;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.spendwise.service.DatabaseBackedSpringTest;
 
-@SpringBootTest
+@DatabaseBackedSpringTest
 class SpendWiseApplicationTests {
 
     @Test
