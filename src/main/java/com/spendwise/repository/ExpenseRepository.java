@@ -45,14 +45,15 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID>, JpaSpec
     );
 
     @Query("""
-    SELECT e
+    SELECT new com.spendwise.repository.CategoryAmount(e.category.name, SUM(e.amount))
     FROM Expense e
     WHERE e.user.id = :userId
       AND e.expenseAt >= :start
       AND e.expenseAt < :end
       AND e.status = com.spendwise.enums.ExpenseStatus.ACTIVE
+    GROUP BY e.category.name
 """)
-    List<Expense> findActiveExpensesForPeriod(
+    List<CategoryAmount> sumActiveExpensesByCategoryForPeriod(
             @Param("userId") UUID userId,
             @Param("start") OffsetDateTime start,
             @Param("end") OffsetDateTime end

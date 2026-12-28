@@ -1,8 +1,6 @@
 package com.spendwise.repository;
 
-import com.spendwise.entity.Expense;
 import com.spendwise.entity.ExpenseShare;
-import com.spendwise.enums.ExpenseShareStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,9 +25,20 @@ public interface ExpenseShareRepository
     @Query("SELECT es.expense.id FROM ExpenseShare es WHERE es.id = :expenseShareId")
     Optional<UUID> findExpenseIdByShareId(@Param("expenseShareId") UUID expenseShareId);
 
-    @EntityGraph(attributePaths = {"expense", "group"})
-    List<ExpenseShare> findAllByExpenseId(
-            UUID expenseId
+    @Query("""
+            SELECT new com.spendwise.repository.CategoryAmount(
+                e.category.name, SUM(es.originalAmount - es.remainingAmount))
+            FROM ExpenseShare es JOIN es.expense e
+            WHERE e.user.id = :userId
+              AND e.expenseAt >= :start
+              AND e.expenseAt < :end
+              AND e.status = com.spendwise.enums.ExpenseStatus.ACTIVE
+            GROUP BY e.category.name
+            """)
+    List<CategoryAmount> sumSettledSharesByExpenseCategoryForPeriod(
+            @Param("userId") UUID userId,
+            @Param("start") OffsetDateTime start,
+            @Param("end") OffsetDateTime end
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -63,15 +63,16 @@ public interface SettlementRepository extends JpaRepository<Settlement, UUID> {
     );
 
     @Query("""
-    SELECT s
+    SELECT new com.spendwise.repository.CategoryAmount(s.category.name, SUM(s.amount))
     FROM Settlement s
     WHERE s.payer.id = :userId
       AND s.settledAt >= :start
       AND s.settledAt < :end
       AND s.status =
           com.spendwise.enums.SettlementStatus.SETTLED
+    GROUP BY s.category.name
 """)
-    List<Settlement> findSettlementsPaidByUserForPeriod(
+    List<CategoryAmount> sumSettlementsPaidByCategoryForPeriod(
             @Param("userId") UUID userId,
             @Param("start") OffsetDateTime start,
             @Param("end") OffsetDateTime end

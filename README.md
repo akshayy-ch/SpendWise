@@ -240,6 +240,8 @@ reachable publicly depends on deployment routing.
 
 ## Testing and Build
 
+See the [local performance benchmark](benchmarks/README.md) for synthetic dataset setup, reproducible API and SQL measurements, and the M0.10 results.
+
 [![CI](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml/badge.svg)](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml)
 
 CI runs backend verification and frontend lint, type checking, component tests, and build in

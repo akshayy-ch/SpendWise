@@ -155,38 +155,16 @@ public class AnalyticsService {
 
         Map<String, BigDecimal> categorySpending = new HashMap<>();
 
-        List<Expense> periodExpenses =
-                expenseRepository.findActiveExpensesForPeriod(
-                        userId, start, end
-                );
-
-        for (Expense expense : periodExpenses) {
-
-            String category = expense.getCategory().getName();
-
-            BigDecimal effectiveAmount =
-                    expense.getAmount()
-                            .subtract(getSettledShareAmount(expense));
-
-            categorySpending.merge(
-                    category,
-                    effectiveAmount,
-                    BigDecimal::add
-            );
+        for (CategoryAmount total : expenseRepository.sumActiveExpensesByCategoryForPeriod(userId, start, end)) {
+            categorySpending.put(total.categoryName(), total.amount());
         }
 
-        List<Settlement> settlements =
-                settlementRepository.findSettlementsPaidByUserForPeriod(
-                        userId, start, end
-                );
-
-        for (Settlement settlement : settlements) {
-
-            categorySpending.merge(
-                    settlement.getCategory().getName(),
-                    settlement.getAmount(),
-                    BigDecimal::add
-            );
+        // Shares follow the original expense date for this view, even if settled in another period.
+        for (CategoryAmount total : expenseShareRepository.sumSettledSharesByExpenseCategoryForPeriod(userId, start, end)) {
+            categorySpending.merge(total.categoryName(), total.amount().negate(), BigDecimal::add);
+        }
+        for (CategoryAmount total : settlementRepository.sumSettlementsPaidByCategoryForPeriod(userId, start, end)) {
+            categorySpending.merge(total.categoryName(), total.amount(), BigDecimal::add);
         }
 
         List<CategorySpendingResponse> response = new ArrayList<>();
@@ -215,21 +193,6 @@ public class AnalyticsService {
         }
 
         return response;
-    }
-
-    private BigDecimal getSettledShareAmount(Expense expense) {
-
-        List<ExpenseShare> shares = expenseShareRepository.findAllByExpenseId(expense.getId());
-
-        BigDecimal settledAmount = BigDecimal.ZERO;
-
-        for (ExpenseShare share : shares) {
-            settledAmount = settledAmount.add(
-                    share.getOriginalAmount().subtract(share.getRemainingAmount())
-            );
-        }
-
-        return settledAmount;
     }
 
     public List<OpenGroupResponse> getOpenGroups() {

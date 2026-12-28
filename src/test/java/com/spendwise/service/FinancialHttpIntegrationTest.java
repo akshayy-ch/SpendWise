@@ -147,6 +147,27 @@ class FinancialHttpIntegrationTest {
     }
 
     @Test
+    void expenseCrossingBudgetLimitNotifiesOnceForEachAffectedBudget() throws Exception {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        OffsetDateTime when = today.atStartOfDay().atOffset(ZoneOffset.UTC);
+        income("Extra funds", "25.00", when);
+        budget(today, today);
+
+        expense(owner, "Reached budget", "100.00", when, "Cash");
+        as(owner, get("/api/notifications/unread-count"))
+                .andExpect(status().isOk()).andExpect(content().string("0"));
+
+        expense(owner, "Crossed budget", "0.01", when, "Cash");
+        expense(owner, "Already over budget", "0.01", when, "Cash");
+        metric(owner, "budget-remaining", "-0.02");
+        assertBalance(owner, 24.98);
+        as(owner, get("/api/notifications").param("unread", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].type").value("BUDGET_EXCEEDED"))
+                .andExpect(jsonPath("$.content[1].type").value("BUDGET_EXCEEDED"));
+    }
+
+    @Test
     void monthlyAnalyticsAccountsForRoundingPartialSettlementAndVoidedExpenses() throws Exception {
         User debtor = newUser();
         wallet(debtor, "Cash", "100.00");
