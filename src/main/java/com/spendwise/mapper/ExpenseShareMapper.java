@@ -15,6 +15,7 @@ public interface ExpenseShareMapper {
     @Mapping(target = "groupName", source = "group.name")
     @Mapping(target = "receiverId", source = "expense.user.id")
     @Mapping(target = "expenseTitle", source = "expense.title")
+    @Mapping(target = "expenseStatus", source = "expense.status")
     ExpenseShareResponse toResponse(ExpenseShare expenseShare);
 
     List<ExpenseShareResponse> toResponseList(

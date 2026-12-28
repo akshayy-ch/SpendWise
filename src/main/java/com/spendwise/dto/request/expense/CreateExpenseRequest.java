@@ -38,5 +38,6 @@ public class CreateExpenseRequest {
     private String categoryName;
 
     @NotBlank(message = "Status is a required field")
+    @Pattern(regexp = "ACTIVE", message = "New expenses must have ACTIVE status")
     private String status;
 }

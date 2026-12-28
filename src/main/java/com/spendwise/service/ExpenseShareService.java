@@ -49,7 +49,8 @@ public class ExpenseShareService {
 
         UUID currentUserId = currentUserService.getCurrentUserId();
 
-        Expense expense = expenseRepository.findById(expenseId).orElseThrow(() -> new ExpenseDoesNotExist("Expense not found"));
+        // Serialize share creation with voiding on the parent expense row.
+        Expense expense = expenseRepository.findByIdForUpdate(expenseId).orElseThrow(() -> new ExpenseDoesNotExist("Expense not found"));
 
         if (!expense.getUser().getId().equals(currentUserId)) {
             throw new UnauthorizedGroupActionException("Only the expense creator can create shares");

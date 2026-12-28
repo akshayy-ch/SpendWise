@@ -1,3 +1,5 @@
+import type { ExpenseStatus } from "./expenseStatus";
+
 export interface OpenGroup { groupId: string; groupName: string; openExpenseCount: number; }
 export interface ExpenseShare {
   id: string;
@@ -6,6 +8,7 @@ export interface ExpenseShare {
   originalAmount: number;
   remainingAmount: number;
   status: string;
+  expenseStatus: ExpenseStatus;
   groupId: string;
   groupName: string;
   receiverId: string;

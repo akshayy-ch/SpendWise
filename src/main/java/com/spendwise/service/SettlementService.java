@@ -8,6 +8,7 @@ import com.spendwise.entity.*;
 import com.spendwise.enums.*;
 import com.spendwise.exception.CategoryExceptions.CategoryDoesNotExist;
 import com.spendwise.exception.ExpenseException.InsufficientBalanceException;
+import com.spendwise.exception.ExpenseException.VoidedExpenseException;
 import com.spendwise.exception.ExpenseShareExceptions.AlreadySettledException;
 import com.spendwise.exception.ExpenseShareExceptions.ExpenseShareDoesNotExist;
 import com.spendwise.exception.GroupExceptions.UnauthorizedGroupActionException;
@@ -39,6 +40,7 @@ public class SettlementService {
 
     private final SettlementRepository settlementRepository;
     private final ExpenseShareRepository expenseShareRepository;
+    private final ExpenseRepository expenseRepository;
     private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
     private final SettlementMapper settlementMapper;
@@ -51,12 +53,27 @@ public class SettlementService {
 
         UUID currentUserId = currentUserService.getCurrentUserId();
 
-        ExpenseShare expenseShare = expenseShareRepository.findByIdForUpdate(expenseShareId).orElseThrow(() -> new ExpenseShareDoesNotExist("Expense share not found"));
+        // Resolve the parent without taking a lock, then use the common lock
+        // order (expense -> share -> wallet) shared with void/share creation.
+        UUID expenseId = expenseShareRepository.findExpenseIdByShareId(expenseShareId)
+                .orElseThrow(() -> new ExpenseShareDoesNotExist("Expense share not found"));
+        Expense expense = expenseRepository.findByIdForUpdate(expenseId)
+                .orElseThrow(() -> new ExpenseShareDoesNotExist("Expense share not found"));
+        ExpenseShare expenseShare = expenseShareRepository.findByIdForUpdate(expenseShareId)
+                .orElseThrow(() -> new ExpenseShareDoesNotExist("Expense share not found"));
+
+        if (!expenseShare.getExpense().getId().equals(expense.getId())) {
+            throw new ExpenseShareDoesNotExist("Expense share not found");
+        }
 
         if (!expenseShare.getUser().getId().equals(currentUserId)) {
             throw new UnauthorizedGroupActionException(
                     "Only the person who owes the share can settle it"
             );
+        }
+
+        if (expense.getStatus() != ExpenseStatus.ACTIVE) {
+            throw new VoidedExpenseException("Settlements cannot be made for a voided expense");
         }
 
         if (expenseShare.getRemainingAmount().compareTo(BigDecimal.ZERO) <= 0) {
@@ -72,8 +89,6 @@ public class SettlementService {
         User receiver = userRepository.findById(request.getReceiverId()).orElseThrow(() -> new ReceiverNotFound("Receiver not found"));
 
         Category category = categoryRepository.findAvailableCategory(request.getCategoryName(), currentUserId).orElseThrow(() -> new CategoryDoesNotExist("Category does not exist: " + request.getCategoryName()));
-
-        Expense expense = expenseShare.getExpense();
 
         if (!expense.getUser().getId().equals(receiver.getId())) {
             throw new InvalidSettlementException("Receiver must be the original expense payer");

@@ -18,6 +18,8 @@ public interface SettlementRepository extends JpaRepository<Settlement, UUID> {
 
     List<Settlement> findAllByExpenseShareId(UUID expenseShareId);
 
+    boolean existsByExpenseShareExpenseId(UUID expenseId);
+
     @EntityGraph(attributePaths = {
             "expenseShare",
             "payer",

@@ -24,6 +24,9 @@ public interface ExpenseShareRepository
             UUID userId
     );
 
+    @Query("SELECT es.expense.id FROM ExpenseShare es WHERE es.id = :expenseShareId")
+    Optional<UUID> findExpenseIdByShareId(@Param("expenseShareId") UUID expenseShareId);
+
     @EntityGraph(attributePaths = {"expense", "group"})
     List<ExpenseShare> findAllByExpenseId(
             UUID expenseId

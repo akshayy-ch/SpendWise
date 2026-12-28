@@ -16,6 +16,9 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Wallet> findByWalletNameAndUserId(String walletName, UUID userId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Wallet> findByIdAndUserId(UUID id, UUID userId);
+
     boolean existsByWalletNameAndUserId(String walletName, UUID userId);
 
     boolean existsByWalletNameAndUserIdAndIdNot(

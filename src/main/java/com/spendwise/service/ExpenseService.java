@@ -42,6 +42,7 @@ import java.util.UUID;
 public class ExpenseService {
     private final UserRepository userRepository;
     private final ExpenseRepository expenseRepository;
+    private final SettlementRepository settlementRepository;
     private final WalletRepository walletRepository;
     private final CategoryRepository categoryRepository;
     private final ExpenseMapper expenseMapper;
@@ -51,6 +52,12 @@ public class ExpenseService {
 
     @Transactional
     public ExpenseResponse createExpense(CreateExpenseRequest request) {
+
+        // Keep the existing request field for client compatibility, but never
+        // allow a caller to select a terminal state for a new expense.
+        if (!ExpenseStatus.ACTIVE.name().equals(request.getStatus())) {
+            throw new VoidedExpenseException("New expenses must have ACTIVE status");
+        }
 
         UUID userId = currentUserService.getCurrentUserId();
 
@@ -82,7 +89,7 @@ public class ExpenseService {
                 wallet.getCurrentBalance().subtract(amount)
         );
 
-        Expense expense = expenseMapper.toEntity(request, userObj, wallet, category, request.getStatus());
+        Expense expense = expenseMapper.toEntity(request, userObj, wallet, category, ExpenseStatus.ACTIVE.name());
 
         Expense savedExpense = expenseRepository.save(expense);
 
@@ -194,10 +201,15 @@ public class ExpenseService {
             throw new VoidedExpenseException("Expense is already voided");
         }
 
+        if (settlementRepository.existsByExpenseShareExpenseId(expenseId)) {
+            throw new VoidedExpenseException("An expense with recorded settlements cannot be voided");
+        }
+
         expense.setStatus(ExpenseStatus.VOIDED);
 
-        Wallet wallet = walletRepository.findByWalletNameAndUserId(
-                        expense.getWallet().getWalletName(),
+        // Read the proxy identifier without loading the wallet balance before the lock.
+        Wallet wallet = walletRepository.findByIdAndUserId(
+                        expense.getWallet().getId(),
                         currentUserId).orElseThrow(()-> new WalletDoesNotExist("Wallet does not exist"));
 
         wallet.setCurrentBalance(

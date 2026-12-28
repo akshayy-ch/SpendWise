@@ -1,6 +1,7 @@
 package com.spendwise.dto.response.expenseShare;
 
 import com.spendwise.enums.ExpenseShareStatus;
+import com.spendwise.enums.ExpenseStatus;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -19,6 +20,7 @@ public class ExpenseShareResponse {
     private BigDecimal originalAmount;
     private BigDecimal remainingAmount;
     private ExpenseShareStatus status;
+    private ExpenseStatus expenseStatus;
     private UUID groupId;
     private String groupName;
     private UUID receiverId;

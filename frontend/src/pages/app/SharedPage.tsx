@@ -9,6 +9,10 @@ import type { Category } from "../../types/category";
 
 const money = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
 
+function canSettle(share: ExpenseShare) {
+ return share.expenseStatus === "ACTIVE" && share.remainingAmount > 0 && share.status !== "SETTLED";
+}
+
 export default function SharedPage(){
  const [shares,setShares]=useState<ExpenseShare[]>([]);
  const [settlements,setSettlements]=useState<Settlement[]>([]);
@@ -19,10 +23,15 @@ export default function SharedPage(){
  const [error,setError]=useState("");
  const [settlingShare,setSettlingShare]=useState<ExpenseShare|null>(null);
 
- async function loadShares(){
+ async function loadShares(settlementError = ""){
   setLoading(true);setError("");
-  try{setShares(await sharedFinanceApi.getMyShares());}
-  catch(err:any){setError(err.response?.data?.message??"Couldn't load your expense shares.");}
+  try{
+   const latest = await sharedFinanceApi.getMyShares();
+   setShares(latest);
+   setSettlingShare(selected => latest.some(share => share.id === selected?.id && canSettle(share)) ? selected : null);
+   setError(settlementError);
+  }
+  catch(err:any){setError(settlementError || (err.response?.data?.message??"Couldn't load your expense shares."));}
   finally{setLoading(false);}
  }
  async function loadSettlements(next=page){
@@ -35,6 +44,14 @@ export default function SharedPage(){
  }
  useEffect(()=>{tab==="shares"?loadShares():loadSettlements(0);},[tab]);
 
+ function onVoidedShare(shareId: string, message: string) {
+  setSettlingShare(null);
+  setShares(current => current.map(share =>
+   share.id === shareId ? { ...share, expenseStatus: "VOIDED" } : share
+  ));
+  loadShares(message);
+ }
+
  return <div className="finance-page">
   <section className="page-intro">
    <div><h2>Shared finance</h2><p>Track your outstanding shares and settlement history.</p></div>
@@ -45,29 +62,29 @@ export default function SharedPage(){
   </div>
   {error&&<div className="inline-error"><Users size={15}/>{error}<button onClick={()=>tab==="shares"?loadShares():loadSettlements(page)}>Retry</button></div>}
   {loading?<div className="expense-skeleton">{[1,2,3,4,5].map(i=><div key={i}/>)}</div>:
-   tab==="shares"?<SharesList shares={shares} settlingShare={settlingShare} onSettle={setSettlingShare} onSettled={()=>{setSettlingShare(null);loadShares();}}/>:
+   tab==="shares"?<SharesList shares={shares} settlingShare={settlingShare} onSettle={setSettlingShare} onSettled={()=>{setSettlingShare(null);loadShares();}} onRejected={onVoidedShare}/>:
    <SettlementList settlements={settlements} page={page} totalPages={totalPages} onPage={loadSettlements}/>}
  </div>;
 }
 
-function SharesList({shares,settlingShare,onSettle,onSettled}:{shares:ExpenseShare[];settlingShare:ExpenseShare|null;onSettle:(share:ExpenseShare|null)=>void;onSettled:()=>void}){
+function SharesList({shares,settlingShare,onSettle,onSettled,onRejected}:{shares:ExpenseShare[];settlingShare:ExpenseShare|null;onSettle:(share:ExpenseShare|null)=>void;onSettled:()=>void;onRejected:(shareId:string,message:string)=>void}){
  if(!shares.length)return <div className="table-empty"><HandCoins size={22}/><b>No expense shares</b><span>Shared expenses assigned to you will appear here.</span></div>;
  return <section className="share-grid">
   {shares.map(share=><article className="share-card" key={share.id}>
-   <div className="share-card-top"><span className="transaction-icon"><Users size={15}/></span><span className={"status-pill "+share.status.toLowerCase()}>{share.status}</span></div>
+   <div className="share-card-top"><span className="transaction-icon"><Users size={15}/></span><span className={"status-pill "+(share.expenseStatus==="VOIDED"?"voided":share.status.toLowerCase())}>{share.expenseStatus==="VOIDED"?"VOIDED":share.status}</span></div>
    <h3>{share.expenseTitle}</h3>
    <div className="share-amounts">
     <div><small>Original share</small><b>{money.format(share.originalAmount)}</b></div>
-    <div><small>Remaining</small><b className={share.remainingAmount>0?"negative":"positive"}>{money.format(share.remainingAmount)}</b></div>
+    <div><small>{share.expenseStatus==="VOIDED"?"Unpaid at void":"Remaining"}</small><b className={share.expenseStatus==="VOIDED"?undefined:share.remainingAmount>0?"negative":"positive"}>{money.format(share.remainingAmount)}</b></div>
    </div>
    <div className="progress"><span style={{width:Math.min(100,Math.max(0,(1-share.remainingAmount/share.originalAmount)*100))+"%"}}/></div>
-   <div className="share-meta-row"><small className="share-meta">{share.percentage}% share · {share.groupName}</small>{share.remainingAmount>0&&share.status!=="SETTLED"&&<button className="table-action" onClick={()=>onSettle(share)}><CircleDollarSign size={13}/> Settle</button>}</div>
-   {settlingShare?.id===share.id&&<SettlementForm share={share} onCancel={()=>onSettle(null)} onCreated={onSettled}/>}
+   <div className="share-meta-row"><small className="share-meta">{share.percentage}% share · {share.groupName}</small>{canSettle(share)&&<button className="table-action" onClick={()=>onSettle(share)}><CircleDollarSign size={13}/> Settle</button>}</div>
+   {canSettle(share)&&settlingShare?.id===share.id&&<SettlementForm share={share} onCancel={()=>onSettle(null)} onCreated={onSettled} onRejected={message=>onRejected(share.id,message)}/>}
   </article>)}
  </section>;
 }
 
-function SettlementForm({share,onCancel,onCreated}:{share:ExpenseShare;onCancel:()=>void;onCreated:()=>void}){
+function SettlementForm({share,onCancel,onCreated,onRejected}:{share:ExpenseShare;onCancel:()=>void;onCreated:()=>void;onRejected:(message:string)=>void}){
  const [wallets,setWallets]=useState<Wallet[]>([]);
  const [categories,setCategories]=useState<Category[]>([]);
  const [walletName,setWalletName]=useState("");
@@ -97,7 +114,11 @@ function SettlementForm({share,onCancel,onCreated}:{share:ExpenseShare;onCancel:
   try{
    await sharedFinanceApi.createSettlement(share.id,{amount:value,receiverId:share.receiverId,categoryName,walletName});
    onCreated();
-  }catch(err:any){setError(err.response?.data?.message??"Couldn't create settlement.");}
+  }catch(err:any){
+   const message = err.response?.data?.message ?? "Couldn't create settlement.";
+   if (message === "Settlements cannot be made for a voided expense") onRejected(message);
+   else setError(message);
+  }
   finally{setSaving(false);}
  }
 
