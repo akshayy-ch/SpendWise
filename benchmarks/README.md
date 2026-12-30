@@ -1,6 +1,6 @@
 # Local performance benchmark
 
-Run from the repository root with PowerShell 7, Docker Engine and Docker Compose v2. The runner builds its workload around an existing local backend image and runs k6 1.0.0 in Docker. It uses PostgreSQL 18.6 and the normal Flyway migrations.
+Run from the repository root with PowerShell 7, Docker Engine and the Docker Compose plugin. The runner builds its workload around an existing local backend image and runs k6 1.0.0 in Docker. It uses PostgreSQL 18.6 and the normal Flyway migrations.
 
 ```powershell
 docker build --tag spendwise-m010:optimized .
@@ -14,7 +14,7 @@ The runner generates temporary credentials, registers two synthetic accounts usi
 
 ## Dataset and workload
 
-| Seeded records | Small | Medium |
+| Records at measurement start | Small | Medium |
 | --- | ---: | ---: |
 | Expenses | 500 | 5,003 |
 | Income | 501 | 5,001 |
@@ -24,7 +24,7 @@ The runner generates temporary credentials, registers two synthetic accounts usi
 
 Each dataset has two users, two wallets, ten system categories, two budgets and one group. The extra three medium expenses are voided audit records from the small write probes. SQL seeding uses deterministic keys and dates within the UTC benchmark month. It bypasses application financial write paths, notification generation and locks. The runner independently checks owner and debtor cash, share reconciliation, and monthly and category spending. Subsequent API probes exercise debit and reversal, income, partial and final settlement, and state persisted after container recreation.
 
-Each dataset gets a five-second warmup with one virtual user. The measured mix cycles through 13 authenticated reads with one outstanding request per virtual user. It covers wallets, expenses, income, two searches, expense offsets, three analytics views, groups, outstanding debt, settlement history and notifications. The small dataset runs with one virtual user. The medium dataset runs with one, five and ten, followed by three category-only repeats at five. Eight-second measurements are useful for local comparisons. Cold startup, sustained throughput and production capacity require separate measurements.
+Each dataset gets a five-second warmup with one virtual user. The measured mix cycles through 13 authenticated reads with one outstanding request per virtual user. It covers wallets, expenses, income, two searches, expense offsets, three analytics views, groups, outstanding debt, settlement history and notifications. The small dataset runs once at one virtual user. The medium mix runs once each at one, five and ten, followed by three category-only runs at five. The runner also repeats the expense creation and void probe three times per dataset. The default timed read window is eight seconds, with warm-up and in-flight completion handled separately by k6. The short, closed-loop tests measure local behavior at different achieved request rates. Cold startup, sustained throughput and production capacity require separate measurements.
 
 PostgreSQL statistics are refreshed before plan capture. SQL counts reset `pg_stat_statements` around single API requests and include the authentication lookup. SQL execution time is summed across statements and excludes application and network time. The recorded query plans are representative SQL probes, including the grouped queries on both snapshots. The lock probe observes a separate transaction holding the wallet row before submitting a debit and reports the lock statement elapsed time, which includes the intentional wait. HTTP write timings include authentication and response overhead.
 
