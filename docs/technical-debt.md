@@ -17,6 +17,6 @@ The local foundation can support further development with synthetic data. A real
 | Mutable image tags | Java, Node, Nginx and PostgreSQL use version tags. Exact image content can change upstream. | Medium | No / release reproducibility review | Record digests or adopt a controlled digest update process. |
 | Historical artifacts | The standalone schema dump predates current migrations. Its external usage is unknown. Previously tracked bulk artifacts can still exist in Git history. | Low | No / no | Keep the dump until external usage is ruled out. Preserve Git history. |
 
-## Repository review
+## Repository artifacts
 
-The former README’s hosted demo claim, Java 17 local prerequisite and two-migration list were stale. The README now points to dedicated documentation for details shared by local setup and CI. The current tracked tree excludes the local Maven distribution, IDE state, dependency installations, frontend build output, backend reports and raw benchmark results. The Maven Wrapper is the build entry point. Local Compose, the benchmark overlay, standalone Spring profiles and hosted configuration each have distinct consumers. Hosted provider compatibility remains an open validation item. The standalone SQL dump is retained as a historical reference. [Database migration history](database.md#timestamps-and-migrations)
+The Maven Wrapper is the build entry point. Local build output, dependencies, reports, and raw benchmark results are excluded from the tracked tree. The standalone SQL dump is retained as a historical reference. [Database migration history](database.md#timestamps-and-migrations)

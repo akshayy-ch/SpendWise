@@ -1,48 +1,60 @@
 # SpendWise
 
-[![CI](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml/badge.svg)](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml)
+[![CI on refactor/spendwise-v2](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml/badge.svg?branch=refactor%2Fspendwise-v2)](https://github.com/akshayy-ch/SpendWise/actions/workflows/ci.yml?query=branch%3Arefactor%2Fspendwise-v2)
 
-SpendWise is a personal finance application for tracking cash across wallets, planning monthly spending, and recording what group members owe after a shared expense. The project focuses on correct balance changes under concurrent requests, reproducible local setup, and regression tests against the same database engine used by the application.
+## Project overview
 
-## Capabilities
+SpendWise is a personal finance and expense-sharing application. Its Spring Boot backend tracks wallet balances, monthly budgets, and what group members owe after shared expenses. The project focuses on transactional correctness under concurrent requests and measurable database performance.
 
-- Create, archive and reactivate wallets. Record income and expenses, or void eligible expenses while preserving history.
-- Use system and personal categories, set overall and category budgets, and receive in-app alerts when expenses cross a budget limit.
-- Create groups and manage membership, split an existing expense, and record partial or full settlements. Track outstanding balances and view settlement history.
-- Review dashboard spending, budget utilization and recent activity. Search and filter expense and income lists with sorting and pagination.
-- Register and sign in with email verification enabled by default. Administrator endpoints support user role management and system category maintenance.
+## Implemented features
 
-## Stack and engineering
+- Record income and expenses, archive or reactivate wallets, and void eligible expenses while preserving their history.
+- Use system and personal categories, set overall and category budgets, and receive in-app alerts when spending crosses a budget limit.
+- Manage group membership, split expenses, and record partial or full settlements. View outstanding balances and settlement history.
+- View spending analytics, budget utilization, and recent activity. Filter and paginate income and expense lists.
+- Register and sign in with email verification enabled by default. Administrators can manage user roles and system categories.
 
-| Area | Implementation |
+## Architecture
+
+A React single-page application calls the Spring Boot REST API. Nginx serves the frontend and proxies `/api/` in Docker Compose. Spring Boot owns authentication, financial validation, and transaction boundaries. PostgreSQL stores application data, Flyway applies migrations, and Hibernate validates the schema at startup. An SMTP provider delivers verification emails. [Architecture diagrams](docs/architecture.md)
+
+## Technology stack
+
+| Area | Technologies |
 | --- | --- |
-| Backend | Spring Boot 3.5.4, Spring MVC, Spring Data JPA and Hibernate. Maven targets Java 17. Local development and CI use JDK 21. The local container builds on JDK 21 and runs on JRE 21. |
-| Frontend | React 19, TypeScript 5.9, Vite 7, React Router 7 and Axios. |
-| Persistence | PostgreSQL 18.6 in Compose, Flyway migrations and Hibernate schema validation. |
-| Authentication | Spring Security with JWT bearer authentication and SMTP-based email verification. |
-| Testing | JUnit, MockMvc, PostgreSQL Testcontainers, JaCoCo, Vitest and React Testing Library. |
-| Containerization | Docker BuildKit, Compose and Nginx 1.30. |
-| CI | GitHub Actions runs Maven verification and the frontend lint, type, test and build checks. |
-| Health and benchmarking | Spring Boot Actuator, k6 and PostgreSQL statement statistics. |
+| Backend | Spring Boot 3.5.4, Spring MVC, Spring Security with JWT, Spring Data JPA, Hibernate, Maven Wrapper |
+| Java | JDK 21 for development and CI, JRE 21 in local Compose, Java 17 compilation target |
+| Frontend | React 19, TypeScript 5.9, Vite 7, React Router 7, Axios |
+| Database | PostgreSQL 18.6 in Compose, Flyway |
+| Tooling | Docker BuildKit, Docker Compose, Nginx, Spring Boot Actuator, GitHub Actions, k6 |
 
-Financial writes use transactions, decimal arithmetic with `BigDecimal`, and pessimistic row locks where balances or shared state can change concurrently. PostgreSQL enforces amount and relationship constraints and maintains audit timestamps. Tests cover rollback, concurrent writes, financial invariants and HTTP contracts. Docker Compose gates startup on service health. Category analytics uses grouped database queries instead of loading shares for every expense.
+## Engineering highlights
 
-## Measured improvements
+- Financial writes combine balance changes, ledger records, and applicable in-app notifications in a single transaction. Monetary calculations use `BigDecimal`, and PostgreSQL enforces amount and relationship constraints.
+- Pessimistic row locks and a consistent lock order protect conflicting wallet, expense, and share updates. Integration tests verify rollback, concurrency, and accounting invariants on PostgreSQL.
+- Category analytics uses grouped SQL for expenses, reimbursements, and paid settlements. A regression test checks that statement counts stay constant as the expense fixture grows.
+- Compose waits for PostgreSQL readiness and backend health before bringing up the frontend.
 
-| Historical measurement | Before | After |
+## Measured performance improvements
+
+| Metric | Before | After |
 | --- | ---: | ---: |
-| Backend Docker image, M0.8 | 560.67 MB | 417.68 MB |
-| Category analytics SQL statements, M0.10 | 4,363 | 7 |
-| Expense creation SQL statements, M0.10 | 8,735 | 22 |
-| Category analytics p95, M0.10 | 2,293.10 ms | 12.85 ms |
-| Mixed workload p95, M0.10 | 2,118.74 ms | 23.70 ms |
-| Mixed workload throughput, M0.10 | 23.29 req/s | 580.54 req/s |
+| Category analytics SQL statements (M0.10) | 4,363 | 7 |
+| Expense creation SQL statements (M0.10) | 8,735 | 22 |
+| Category analytics p95 latency (M0.10) | 2,293.10 ms | 12.85 ms |
+| Backend Docker image size (M0.8, 25.5% reduction) | 560.67 MB | 417.68 MB |
 
-The image sizes are historical M0.8 measurements. The M0.10 results came from a Windows 11 workstation with Docker limited to 12 logical CPUs and 7.46 GiB RAM. The medium synthetic fixture had 5,003 expenses, 5,001 income records, 500 shares and 250 settlements. The mixed result uses five virtual users rotating through 13 read operations. Category p95 is the median across three five-user repeats. Expense creation is a single-request SQL probe. Filtered expense-search p95 increased from 25.76 to 40.04 ms during the faster mixed run. These are short local measurements on a concentrated synthetic dataset. [Method and reproduction](benchmarks/README.md) · [Full results](benchmarks/RESULTS.md)
+M0.10 used a short local benchmark on Windows 11 with Docker limited to 12 logical CPUs and 7.46 GiB RAM. The medium synthetic fixture had 5,003 expenses, 5,001 income records, 500 shares, and 250 settlements. SQL counts include authentication and come from single-request probes. The category p95 figures are medians across three category-only runs per build, each with five virtual users. Each baseline category run completed 20 requests. Filtered expense-search p95 rose from 25.76 ms to 40.04 ms in the faster mixed workload. The M0.8 image figures are historical. Production capacity and sustained write throughput remain unmeasured. [Benchmark method](benchmarks/README.md) · [Detailed results](benchmarks/RESULTS.md)
 
-## Get started
+## Testing and CI
 
-Use Git, Docker Engine with BuildKit, and the Docker Compose plugin. For development and tests, install JDK 21, Node.js 22.18 or newer within Node 22, and npm. The Maven Wrapper provides Maven.
+The M0.11 baseline recorded **158 passing backend tests**, **11 passing frontend tests**, **77.30% backend line coverage**, and **60.42% backend branch coverage**. Backend tests use JUnit, MockMvc, PostgreSQL Testcontainers, and JaCoCo. Frontend component tests use Vitest and React Testing Library with a simulated DOM.
+
+GitHub Actions runs Maven verification and frontend lint, type checking, tests, and build in separate jobs. The backend job uploads Surefire and JaCoCo reports. Local backend verification requires Docker. Run the Maven Wrapper with `-B clean verify` from the root and the frontend checks from `frontend/`. [Test commands and reports](docs/testing.md) · [CI workflow](.github/workflows/ci.yml)
+
+## Local installation and execution
+
+Install Git, Docker with BuildKit, and the Docker Compose plugin. For standalone development and tests, use JDK 21 and Node.js 22.18 or later within Node 22, with npm.
 
 ```bash
 git clone --branch refactor/spendwise-v2 https://github.com/akshayy-ch/SpendWise.git
@@ -50,13 +62,13 @@ cd SpendWise
 cp .env.example .env
 ```
 
-On Windows use `Copy-Item .env.example .env`. Replace `JWT_SECRET` with a Base64-encoded random key of at least 32 bytes. Generate one with `openssl rand -base64 32`, or use PowerShell 7:
+On Windows, use `Copy-Item .env.example .env`. Set local database credentials in `.env` and replace `JWT_SECRET` with a Base64-encoded random key of at least 32 bytes. Use `openssl rand -base64 32` or run this in PowerShell 7.
 
 ```powershell
 [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-For a local demo with synthetic data and no SMTP, explicitly set `APP_AUTH_EMAIL_VERIFICATION_REQUIRED=false`. With the default verification policy, configure SMTP and a reachable verification URL before registering. Mailtrap sandbox messages must be opened from its captured inbox. Keep `.env` and all credentials out of Git.
+Compose selects the `prod` profile and requires `APP_VERIFICATION_BASE_URL`. To register with the default verification policy, configure SMTP and use a verification URL reachable from your browser. With the default Mailtrap sandbox host, open the link from the captured inbox. For a synthetic local demo without SMTP, set `APP_AUTH_EMAIL_VERIFICATION_REQUIRED=false` explicitly. Keep `.env` out of Git. [Environment template](.env.example)
 
 ```bash
 docker compose config --quiet
@@ -64,52 +76,33 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Open [http://localhost](http://localhost). Nginx serves the SPA and forwards `/api/` to the backend. Only the frontend is published on loopback. Set `FRONTEND_PORT` and update `APP_VERIFICATION_BASE_URL` if port 80 is occupied. PostgreSQL readiness gates backend startup, Actuator health gates frontend startup, and an HTTP check verifies Nginx is serving the SPA.
+Open [http://localhost](http://localhost). Only the frontend publishes a host port, bound to loopback. If port 80 is occupied, update `FRONTEND_PORT` and `APP_VERIFICATION_BASE_URL` together. Use `docker compose logs db backend frontend` to inspect startup. Re-run the startup command after changing configuration. `docker compose down` preserves the named `postgres_data` volume for the same Compose project.
 
-Use `docker compose logs db backend frontend` if startup stalls. Check Docker availability, disk space, the host port and JWT key format. Use `docker compose restart backend frontend` for a restart, or repeat the startup command after changing configuration. `docker compose down` preserves the named `postgres_data` volume. Reuse the same Compose project name to reopen its data. `docker compose -p <disposable-project> down --volumes` deletes that project’s database volume and is for verified disposable projects only.
+### Standalone development
 
-To build images separately, run `docker build -t spendwise-backend:1.0 .` and `docker build -t spendwise-frontend:1.0 frontend`. Run the Maven test suite separately so integration tests can use Docker without granting the image builder access to the Docker socket.
+Create a local PostgreSQL database and give the application role permission to apply Flyway migrations. Set `DB_URL` (for example `jdbc:postgresql://localhost:5432/spendwise_local`), `DB_USERNAME`, `DB_PASSWORD`, and `JWT_SECRET` in the backend process environment. Set `SPRING_PROFILES_ACTIVE=dev` to use the development profile. Export any email verification settings you need in the same shell. In the dev profile, `DEV_SHOW_SQL=true` enables SQL logging.
 
-### Development without the application containers
+- Windows PowerShell runs `.\mvnw.cmd spring-boot:run` from the repository root.
+- Linux and macOS run `chmod +x mvnw` followed by `./mvnw spring-boot:run` from the repository root.
+- In a separate terminal, run `cd frontend`, `npm ci`, and `npm run dev`. Open [http://localhost:5173](http://localhost:5173). Vite proxies API calls to the backend on port 8080.
 
-Create a local PostgreSQL database and grant the application role permission to apply Flyway migrations. Set the backend variables below in the shell that launches Maven. A standalone Spring process reads its environment separately from Compose’s root `.env`.
+The standalone backend exposes [Swagger UI](http://localhost:8080/swagger-ui.html) and [OpenAPI JSON](http://localhost:8080/v3/api-docs).
 
-- Windows PowerShell — `.\mvnw.cmd spring-boot:run`
-- Linux/macOS — `chmod +x mvnw`, then `./mvnw spring-boot:run`
-- In a separate terminal — `cd frontend`, `npm ci`, then `npm run dev`. Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080`.
+## Documentation links
 
-| Variable | Use |
-| --- | --- |
-| `DB_URL` | Standalone JDBC URL, for example `jdbc:postgresql://localhost:5432/spendwise_local`. Compose supplies its internal URL. |
-| `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` | Local database credentials and generated signing key. |
-| `FRONTEND_PORT` | Optional Compose loopback port, default 80. |
-| `SPRING_PROFILES_ACTIVE` | Use `dev` for local development or `prod` for deployment. Compose selects `prod`. |
-| `APP_VERIFICATION_BASE_URL` | Origin that routes the email verification endpoint to the backend. Required with `prod`. |
-| `APP_AUTH_EMAIL_VERIFICATION_REQUIRED` | Defaults to `true`. Disable only for controlled demos. |
-| `MAIL_HOST`, `MAIL_PORT`, `MAILTRAP_USERNAME`, `MAILTRAP_PASSWORD` | SMTP endpoint and credentials when verification is enabled. Defaults for host and port target the Mailtrap sandbox. |
-| `DEV_SHOW_SQL` | Optional SQL output in the `dev` profile. Off by default. |
-
-### Verify and explore
-
-Run `.\mvnw.cmd -B clean verify` on Windows or `./mvnw -B clean verify` on Linux/macOS. In `frontend/`, run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. Backend tests use disposable PostgreSQL, so Docker must be running. [Test commands, coverage and CI artifacts](docs/testing.md)
-
-For a standalone backend, open [Swagger UI](http://localhost:8080/swagger-ui.html) or [OpenAPI JSON](http://localhost:8080/v3/api-docs). Compose only proxies `/api/`, so these standalone links do not apply to its frontend port. [API conventions and examples](docs/api.md)
-
-## Design documentation
-
-- [Architecture and deployment diagrams](docs/architecture.md)
-- [Database relationships, constraints and migrations](docs/database.md)
-- [Financial workflows, lock order and accounting semantics](docs/financial-workflows.md)
+- [Architecture and deployment configuration](docs/architecture.md)
+- [Database relationships, constraints, and migrations](docs/database.md)
+- [Financial workflows, lock order, and accounting semantics](docs/financial-workflows.md)
+- [API conventions and examples](docs/api.md)
+- [Testing and CI](docs/testing.md)
+- [Benchmark reproduction and results](benchmarks/README.md)
 - [Technical debt and release gates](docs/technical-debt.md)
-- [Future AI integration readiness](docs/ai-readiness.md)
+- [Receipt scanning feasibility proposal](docs/ai-readiness.md)
 
-## Deployment status
+## Current limitations
 
-- **Local** — Foundation verification covered health-based Compose startup, routing and database persistence.
-- **Hosted** — A Vercel service configuration and Java 17 hosted Dockerfile are present. Current-branch compatibility is unverified.
-- **Demo** — Controlled deployments can explicitly bypass email verification for synthetic accounts.
-- **Production** — Real-user release requires the deferred security review and hosted validation, plus enabled verification, delivering SMTP and a reachable verification URL. [Deployment details](docs/architecture.md#container-and-hosted-deployment)
-
-## License
-
-The repository does not currently declare a license.
+- Real-user release requires the deferred security review and authorization regression coverage. Current-branch hosted compatibility remains unverified.
+- Browser end-to-end tests and sustained concurrent-write benchmarks are still outstanding.
+- Category and overall spending can attribute reimbursements to different periods. Some split rounding and settlement date combinations still need test coverage.
+- AI development has yet to start. Receipt scanning is the primary feasibility candidate.
+- The repository currently declares no license.

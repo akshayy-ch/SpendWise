@@ -16,7 +16,7 @@ Latency is median / p95 / p99 in milliseconds. Throughput is requests per second
 | Medium categories, 5 VUs, run 2 | 2,096.08 / 2,293.10 / 2,295.43 | 2.33 | 20 | 8.35 / 12.33 / 16.76 | 550.75 | 4,410 |
 | Medium categories, 5 VUs, run 3 | 2,098.19 / 2,397.44 / 2,397.47 | 2.32 | 20 | 8.13 / 12.85 / 18.84 | 557.27 | 4,460 |
 
-Medium mixed 5-VU p95 dropped by 2,095.04 ms (98.9%), with 557.25 more RPS. Across the three category-only repeats, the median run's p95 dropped from 2,293.10 to 12.85 ms (99.4%). Median throughput rose from 2.33 to 550.75 RPS. The first optimized category run was slower than its two repeats, so the table retains all three. Baseline category-only tails are based on 20 responses per run.
+Medium mixed 5-VU p95 dropped by 2,095.04 ms (98.9%), with 557.25 more RPS. Across the three category-only repeats, the median p95 per build dropped from 2,293.10 to 12.85 ms (99.4%). Median throughput rose from 2.33 to 550.75 RPS. The first optimized category run was slower than its two repeats, so the table retains all three. Baseline category-only tails are based on 20 responses per run.
 
 ### Medium read mix at 5 VUs by endpoint
 

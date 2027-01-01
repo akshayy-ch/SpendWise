@@ -37,7 +37,7 @@ M0.11 reproduced the foundation baseline of 158 backend and 11 frontend tests (1
 
 ## CI and reports
 
-The [workflow](../.github/workflows/ci.yml) runs backend verification and frontend checks in separate Ubuntu jobs for pushes and pull requests targeting `main` or `refactor/spendwise-v2`, and for manual dispatch. The backend uses Temurin 21 and the Maven Wrapper. The frontend uses Node 22 and the npm lockfile.
+The [workflow](../.github/workflows/ci.yml) runs backend verification and frontend checks in separate Ubuntu jobs for pushes and pull requests targeting `main` or `refactor/spendwise-v2`, and for manual dispatch. The backend uses Temurin 21 and the Maven Wrapper. The frontend uses Node 22 and the npm lockfile. The local lint command above additionally enforces zero warnings, matching the M0.11 verification.
 
 - HTML coverage — `target/site/jacoco/index.html`
 - XML coverage — `target/site/jacoco/jacoco.xml`
